@@ -1,4 +1,4 @@
-/* ONSTUDY-BUILD: 2026-11-11bs-extra-no-time */
+/* ONSTUDY-BUILD: 2026-11-18bt-bank-green */
 /* ★ 회차·기간 단일 소스 규칙 (2026-07-27)
      시작일 + 학생정보(요일·휴일·휴강·결석·보강) → classOf() 하나로만 계산한다.
        · 이번 클래스 : currentClassInfo(s) → cycleStartOf / cycleEndOf
@@ -1482,7 +1482,9 @@ function monthGrid(sid, y, m, sets, opts){
     const used=first+days, tail=(7-used%7)%7;
     const cells=Math.max(tail, tail + Math.ceil(Math.max(0,nb-tail)/7)*7);
     for(let i=0;i<cells;i++) grid += i<nb
-      ? `<div class="cal-d" style="background:#EAE3F7;color:#6B4FBB;font-weight:700;font-size:10px;letter-spacing:-.3px" title="적립 보강 회차">보강</div>`
+      /* ★ 2026-11-18bt 원장님 지시 — "[보강]일수가 출석일수에 합쳐져야 하는데 색이 연하니까 눈에 잘 안 띄네. 출석과 같은 녹색으로"
+         → 출석 칸과 같은 클래스(att)를 쓴다. 색은 styles.css 의 .cal-d.att 한 곳에서만 정해진다. */
+      ? `<div class="cal-d att" style="font-size:10px;letter-spacing:-.3px" title="적립 보강 회차">보강</div>`
       : '<div></div>';
   }
   return `<div class="cal-nav" style="justify-content:center"><span>${y}년 ${m+1}월</span></div>

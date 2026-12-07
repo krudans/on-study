@@ -1,4 +1,4 @@
-/* ONSTUDY-BUILD: 2026-11-18bt-bank-green */
+/* ONSTUDY-BUILD: 2026-12-07bu-textbook-list */
 /* ★ 회차·기간 단일 소스 규칙 (2026-07-27)
      시작일 + 학생정보(요일·휴일·휴강·결석·보강) → classOf() 하나로만 계산한다.
        · 이번 클래스 : currentClassInfo(s) → cycleStartOf / cycleEndOf
@@ -12,7 +12,7 @@ const now=new Date();
 const todayIdx=now.getDay();
 
 // 클래스 금액 (설정에서 수정 가능)
-/* ★ 요금표의 유일한 출처는 관리자 > 수업 기본 설정(저장 키: packages).
+/* ★ 요금표의 유일한 출처는 관리자 > 수업 관리(저장 키: packages).
      코드에는 어떤 금액도 두지 않는다. 값이 없으면 화면에 '미설정'으로 보이고 발송이 막힌다.
      (예전에 여기 8:100000, 12:200000 이 박혀 있어서, 저장값이 아직 안 들어온 시점에
       만들어진 정산 건에 200,000원이 굳어 버리는 사고가 있었다.) */
@@ -778,9 +778,9 @@ function missingSettings(){
   const out=[];
   if(!academy.name)  out.push({tx:'학원 이름이 비어 있어요', v:'academy'});
   if(!academy.owner) out.push({tx:'원장님 이름이 비어 있어요', v:'academy'});
-  if(!closeTime)     out.push({tx:'마감 시각이 비어 있어요 (설정 > 수업 기본 설정)', v:'admin'});
+  if(!closeTime)     out.push({tx:'마감 시각이 비어 있어요 (설정 > 수업 관리)', v:'admin'});
   [...new Set(activeStudents().map(s=>s.plan).filter(p=>+p>0))].sort((a,b)=>a-b)
-    .forEach(p=>{ if(priceOfPlan(p)==null) out.push({tx:`${p}회 수업료가 비어 있어요 (설정 > 수업 기본 설정)`, v:'admin'}); });
+    .forEach(p=>{ if(priceOfPlan(p)==null) out.push({tx:`${p}회 수업료가 비어 있어요 (설정 > 수업 관리)`, v:'admin'}); });
   /* ★ 2026-07-27h: 켜 둔 알림의 문구가 비면 알린다 — 발송도 같은 규칙으로 막힌다 */
   MSG_KINDS.forEach(([k,label])=>{ if(sendOn(k) && !String((msgTemplates[k]&&msgTemplates[k].sms)||'').trim())
     out.push({tx:`${label} 문구가 비어 있어요 (설정 > 알림 문구)`, v:'send'}); });
@@ -3532,7 +3532,7 @@ function rfCalc(bid){
 function openRefundSheet(bid){
   const b=bills.find(x=>x.id===bid); if(!b) return;
   const s=st(b.sid); const nm=s?s.name:'(삭제된 학생)';
-  if(billBase(b)==null){ showToast(`${b.plan}회 금액이 요금표에 없어요 — 설정 > 수업 기본 설정에서 먼저 넣어주세요`); return; }
+  if(billBase(b)==null){ showToast(`${b.plan}회 금액이 요금표에 없어요 — 설정 > 수업 관리에서 먼저 넣어주세요`); return; }
   /* 기본값 = 그 정산 건의 클래스에서 실제로 수업한 회차 (원장님 지시 「이번 클래스 현재 수업 회차」).
      정산 건이 진행 중 클래스면 doneCountOf 와 같은 값이 되고, 이미 끝난 클래스면 계약 회차가 된다. */
   const def = (b.refund && b.refund.n!=null) ? b.refund.n : billDoneCount(b);
@@ -3578,7 +3578,7 @@ function cancelRefund(bid){
 function settleBill(bid){
   const b=bills.find(x=>x.id===bid); if(!b||b.paid) return;
   const amt=billAmount(b);
-  if(amt==null){ showToast(`${b.plan}회 금액이 요금표에 없어요 — 설정 > 수업 기본 설정에서 먼저 넣어주세요`); return; }
+  if(amt==null){ showToast(`${b.plan}회 금액이 요금표에 없어요 — 설정 > 수업 관리에서 먼저 넣어주세요`); return; }
   b.paid=true; b.paidDate=Date.now(); b.amount=amt;   // ★ 입금 완료 시점의 실제 금액만 굳힌다
   payments.push({sid:b.sid, date:new Date(b.paidDate), plan:b.plan, amount:amt, billId:bid});
   saveData(); renderSettle(); showToast('정산 완료 처리했어요');
@@ -3594,7 +3594,7 @@ function unsettleBill(bid){
 function markSettled(id){
   const s=st(id);
   const _amt=priceOf(s);
-  if(_amt==null){ showToast(`${s.plan}회 금액이 요금표에 없어요 — 설정 > 수업 기본 설정에서 먼저 넣어주세요`); return; }
+  if(_amt==null){ showToast(`${s.plan}회 금액이 요금표에 없어요 — 설정 > 수업 관리에서 먼저 넣어주세요`); return; }
   const hist=packHistory[id]||(packHistory[id]=[]);
   // ★ 여기서 날짜를 새로 만들지 않는다 — 이번 클래스 계산 결과를 그대로 넘긴다
   const _cnt=doneCountOf(s)||s.plan;
@@ -3648,7 +3648,7 @@ function openSettleMsg(id, billId){
   /* ★ 금액이 요금표에 없으면 발송을 막는다 — 임의의 숫자를 넣어 보내지 않는다 */
   const _b=billId?bills.find(x=>x.id===billId):null;
   const _amt=_b?billAmount(_b):priceOf(s);
-  if(_amt==null){ showToast(`${(_b?_b.plan:s.plan)}회 금액이 요금표에 없어요 — 설정 > 수업 기본 설정에서 먼저 넣어주세요`); return; }
+  if(_amt==null){ showToast(`${(_b?_b.plan:s.plan)}회 금액이 요금표에 없어요 — 설정 > 수업 관리에서 먼저 넣어주세요`); return; }
   const text=buildSettleText(id, billId);
   /* ★ 2026-07-27h: 정산 문구가 비어 있으면 보내지 않는다 */
   if(!text){ showToast('정산 요청 문구가 비어 있어요 — 설정 > 알림 문구에서 먼저 채워주세요'); return; }
@@ -3705,13 +3705,13 @@ function renderAdmin(){
   // 허브 메뉴
   const menu=[
     {k:'students',t:'학생 관리',d:'학생 추가·수정 · 회차/요일/시간 · 보호자 정보',ready:true},
-    {k:'academy',t:'학원 관리',d:'학원명 · 원장명 · 대표전화',ready:true},
+    {k:'basic',t:'수업 관리',d:'교재 리스트 · 클래스 금액 · 마감 알림 시각',ready:true},
     {k:'classmgmt',t:'휴일 관리',d:'휴일 등록 · 토·일·공휴일 기본 휴일',ready:true},
+    {k:'academy',t:'학원 관리',d:'학원명 · 원장명 · 대표전화',ready:true},
     {k:'send',t:'발송 · 상담',d:'카톡/문자 발송, 상담 기록',ready:true},
     {k:'guide',t:'알림 문구',d:'등원·하원·정산 등 보낼 문구 편집',ready:true},
     {k:'payhist',t:'정산 내역',d:'차수별 결제 이력',ready:true},
     {k:'people',t:'관리자 등록',d:'로그인 권한이 있는 사람 관리',ready:true},
-    {k:'basic',t:'수업 기본 설정',d:'클래스 금액 · 마감 알림 시각',ready:true},
     {k:'datacheck',t:'데이터 점검',d:'잘못된 지난 클래스·정산 기록 찾아 정리',ready:true},
   ];
   el.innerHTML=`
@@ -3729,7 +3729,8 @@ function renderAdmin(){
 }
 function adminBasic(){
   return `<button class="back" onclick="openAdmin(null)">‹ 설정</button>
-    <h2 class="page-h">수업 기본 설정</h2>
+    <h2 class="page-h">수업 관리</h2>
+    ${textbookSec()}
     <div class="set-sec">
       <h3>클래스 금액</h3>
       <div class="cap">회차별 수업료를 정해요. 정산 금액이 여기 값으로 자동 계산됩니다. 필요하면 클래스를 추가할 수 있어요.</div>
@@ -3751,6 +3752,41 @@ function adminBasic(){
       <div class="cap">이 기기에 저장돼요. 실제 폰/PC 브라우저나 웹에 올렸을 때 유지됩니다. 아래 버튼은 저장된 내용을 지우고 예시 데이터로 되돌려요.</div>
       <button class="btn ghost" onclick="resetData()">저장된 데이터 초기화</button>
     </div>`;
+}
+/* ★ 2026-12-07bu 교재 리스트 — 학년별 교재명. 저장 키: textbooks = { 학년키: ['교재명', …] }
+   학년 키는 GRADES 하나만 쓴다. tbGrade 는 화면에서 지금 누른 학년(저장 안 함). */
+function textbookSec(){
+  const cnt=g=>(textbooks[g]||[]).length;
+  const pill=g=>{ const on=g[0]===tbGrade, n=cnt(g[0]);
+    return `<button type="button" onclick="tbPick('${g[0]}')" style="border:none;cursor:pointer;font:inherit;padding:7px 11px;border-radius:999px;font-size:13px;${on?'background:#2C2C2A;color:#fff':'background:#F1EFE8;color:inherit'}">${g[1]}${n?` <b>${n}</b>`:''}</button>`; };
+  const g=GRADES.find(x=>x[0]===tbGrade);
+  const list=g?(textbooks[g[0]]||[]):[];
+  return `<div class="set-sec">
+      <h3>교재 리스트</h3>
+      <div class="cap">학년을 누르고 그 학년 교재를 적어요.</div>
+      <div style="display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 12px">${GRADES.map(pill).join('')}</div>
+      ${g?`<div style="font-weight:700;margin-bottom:6px">${g[1]} 교재</div>
+      ${list.length?list.map((t,i)=>`<div class="price-row"><label style="flex:1;word-break:keep-all">${lsnAttr(t)}</label><button class="btn ghost small" style="width:auto;margin:0 0 0 8px;padding:9px 12px" onclick="tbDel(${i})">삭제</button></div>`).join(''):`<div class="cap">아직 적은 교재가 없어요.</div>`}
+      <div style="display:flex;gap:8px;margin-top:8px"><input id="tbIn" class="note-select" style="flex:1;margin:0" autocomplete="off" placeholder="${g[1]} 교재명 입력" onkeydown="if(event.key==='Enter'&&!event.isComposing){event.preventDefault();tbAdd()}"><button class="btn ghost small" style="width:auto;margin:0;padding:9px 14px" onclick="tbAdd()">추가</button></div>`
+      :`<div class="cap">위에서 학년을 누르면 그 학년 교재를 적을 수 있어요.</div>`}
+    </div>`;
+}
+function tbPick(g){ tbGrade=g; renderAdmin(); }
+function tbAdd(){
+  if(!tbGrade) return;
+  const el=document.getElementById('tbIn'); const v=(el?el.value:'').trim();
+  if(!v){ showToast('교재명이 비어 있어요'); return; }
+  const arr=textbooks[tbGrade]||[];
+  if(arr.includes(v)){ showToast('이미 있는 교재예요'); return; }
+  textbooks[tbGrade]=[...arr, v]; saveData(); renderAdmin();
+  const n=document.getElementById('tbIn'); if(n) n.focus();
+  showToast(`${gradeLabel(tbGrade)} · ${v} 추가됨`);
+}
+function tbDel(i){
+  const g=tbGrade, arr=textbooks[g]||[]; const v=arr[i]; if(v==null) return;
+  textbooks[g]=arr.filter((_,k)=>k!==i); if(!textbooks[g].length) delete textbooks[g];
+  saveData(); renderAdmin();
+  showToast(`${v} 삭제됨`, ()=>{ const a=textbooks[g]||[]; if(!a.includes(v)){ a.splice(Math.min(i,a.length),0,v); textbooks[g]=a; saveData(); renderAdmin(); } showToast('되돌렸어요'); }, '되돌리기');
 }
 function openAdmin(sec){ adminSection=sec; renderAdmin(); window.scrollTo(0,0); }
 function adminPeople(){
@@ -3794,7 +3830,9 @@ function delAdmin(i){ if(admins[i]&&admins[i].owner)return;
 }
 function comingSoon(name){ showToast(`${name}은 다음 단계에서 만들어요`); }
 function logout(){ adminSection=null; if(typeof signOutNow==='function') signOutNow(); else doLogout(); }  // 저장 후 실제 로그아웃
-let closeTime='';      // ★ 코드 기본값 없음. 설정 > 수업 기본 설정에서만 정한다
+let textbooks={};      // ★ 교재 리스트(2026-12-07bu). 코드 기본값 없음
+let tbGrade='';        // 교재 리스트에서 지금 누른 학년(화면 상태, 저장 안 함)
+let closeTime='';      // ★ 코드 기본값 없음. 설정 > 수업 관리에서만 정한다
 function setCloseTime(v){ if(!v){ showToast('마감 시각이 비어 있어요. 채워야 저장됩니다'); openAdmin('basic'); return; } closeTime=v; saveData(); }
 function resetData(){ location.reload(); }
 function setPrice(plan,val){
@@ -4177,7 +4215,7 @@ function openStudentSheet(id){
       </select></div>
     <div class="fld"><label>학교</label><input id="stSchool" class="note-select" value="${s.school||''}" placeholder="○○초등학교 (선택)"></div>
     <div class="fld"><label>학생 전화번호</label><input id="stPhone" class="note-select" value="${s.phone||''}" placeholder="010-0000-0000 (선택)"></div>
-    <div class="fld"><label>계약 회차 <span class="hint">이 횟수를 다 채우면 정산 · 설정 &gt; 수업 기본 설정에서 추가</span></label>
+    <div class="fld"><label>계약 회차 <span class="hint">이 횟수를 다 채우면 정산 · 설정 &gt; 수업 관리에서 추가</span></label>
       <div id="planBtns" style="display:flex;flex-wrap:wrap;gap:8px">
         ${pkgList.map(n=>`<button type="button" class="pl-btn" data-p="${n}" onclick="pickPlan(${n})" style="flex:1;min-width:64px;padding:10px;border-radius:10px;font-family:inherit;font-size:14px;font-weight:600;cursor:pointer;border:1px solid ${s.plan===n?'var(--ink)':'var(--line)'};background:${s.plan===n?'var(--ink)':'#F7F6F1'};color:${s.plan===n?'#fff':'var(--ink)'}">${n}회</button>`).join('')}
       </div></div>
@@ -4233,7 +4271,7 @@ function openStudentSheet(id){
 }
 function stylePlBtn(b,on){ b.style.background=on?'var(--ink)':'#F7F6F1'; b.style.color=on?'#fff':'var(--ink)'; b.style.borderColor=on?'var(--ink)':'var(--line)'; }
 function pickPlan(p){
-  /* ★ 2026-07-27j: '직접 입력' 칸을 없앴다. 계약 회차는 설정 > 수업 기본 설정의 목록에서만 고른다
+  /* ★ 2026-07-27j: '직접 입력' 칸을 없앴다. 계약 회차는 설정 > 수업 관리의 목록에서만 고른다
        (그 목록에 수업료가 함께 있어서, 목록 밖 숫자를 넣으면 수업료가 비어 버렸다). */
   const sheet=document.getElementById('sheet');
   sheet.dataset.plan=p;
@@ -4279,7 +4317,7 @@ function saveStudent(id){
   const sheet=document.getElementById('sheet');
   const days=[...document.querySelectorAll('#dayRow .day-btn.on')].map(b=>+b.dataset.d);
   const plan=+sheet.dataset.plan||0;
-  if(plan<1){showToast('계약 회차를 골라주세요 (설정 > 수업 기본 설정에 있는 횟수)');return;}
+  if(plan<1){showToast('계약 회차를 골라주세요 (설정 > 수업 관리에 있는 횟수)');return;}
   const commonTime=document.getElementById('stTime').value||'';   // ★ 코드 기본값 없음. 비어 있으면 아래 필수값 검사에서 저장이 막힌다
   const dur = +sheet.dataset.dur||0;      // 수업 시간(길이) — 고르지 않으면 0 → 아래 필수값 검사에서 막힌다
   // 요일별 시간
@@ -5436,7 +5474,7 @@ function renderReport(){
      지금 화면을 다시 그리는 함수)가 보이지도 않는 홈만 다시 그리고 있었다. 함께 고친다.
    ★ navView 를 바꾸는 곳은 goTab 과 로그인 직후 첫 화면(initApp) 둘뿐이다. 다른 데서 손대지 말 것.
    ★ navStack 은 '지나온 화면' 발자국이다. 뒤로 가는 중(navGoingBack)에는 쌓지 않는다.
-   ★ 설정 안의 하위(수업 기본 설정·관리자 등록)는 adminSection 이 따로 갖고 있으므로
+   ★ 설정 안의 하위(수업 관리·관리자 등록)는 adminSection 이 따로 갖고 있으므로
      발자국에도 {v,sec} 두 가지를 같이 적어 둔다. */
 let navView='home';        // 지금 보고 있는 화면 (goTab 의 v 값과 같은 말)
 let navStack=[];           // 지나온 화면 [{v, sec}]
@@ -5519,7 +5557,7 @@ let currentUser=null;
 /* ===== 상태 스냅샷 / 반영 (Firestore state/app 문서와 연결) ===== */
 function snapshot(){
   return {
-    packages, cycleDone, closeTime, nextId,
+    packages, textbooks, cycleDone, closeTime, nextId,
     students, sessions, payments, notes, lessons,
     absentLog, makeupLog, extraLog, packHistory, bills, billSeq, holidaysExtra, workdaysExtra, holidayNames, skipLog, academy, autoSend, autoSms, sendKinds, msgTemplates,
     live, logbook, seedUntil, histFixV, billFixV,   // 등원중 · 오늘 알림 · 확정 기준일 · 지난기록/정산 정리버전
@@ -5530,6 +5568,7 @@ function reviveDates(arr){ arr.forEach(o=>{ if(o&&o.date) o.date=new Date(o.date
 function applyState(d){
   if(!d) return;
   if(d.packages && typeof d.packages==='object') packages=d.packages;   // 없으면 {} 그대로 → 화면에 '미설정'
+  if(d.textbooks && typeof d.textbooks==='object') textbooks=d.textbooks;
   if(d.cycleDone)cycleDone=d.cycleDone;
   if(d.closeTime)closeTime=d.closeTime;
   if(typeof d.nextId==='number')nextId=d.nextId;

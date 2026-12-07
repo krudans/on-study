@@ -1,4 +1,4 @@
-/* ONSTUDY-BUILD: 2026-12-07bv-lesson-book */
+/* ONSTUDY-BUILD: 2026-12-07bw-book-done */
 /* ★ 회차·기간 단일 소스 규칙 (2026-07-27)
      시작일 + 학생정보(요일·휴일·휴강·결석·보강) → classOf() 하나로만 계산한다.
        · 이번 클래스 : currentClassInfo(s) → cycleStartOf / cycleEndOf
@@ -115,6 +115,18 @@ function lsbkHtml(k){
   return `<select aria-label="학년" onchange="lsbkGrade('${k}',this.value)" style="${SEL};width:76px"><option value="">학년</option>${gs.map(g=>`<option value="${g[0]}" ${g[0]===sg?'selected':''}>${g[1]}</option>`).join('')}</select>
     <select aria-label="교재" onchange="lsbkPick('${k}',this.selectedIndex-1)" style="${SEL};width:132px" ${sg?'':'disabled'}><option value="">교재</option>${books.map(t=>`<option>${lsnEsc(t)}</option>`).join('')}</select>`;
 }
+/* ★ 2026-12-07bw — [완료]한 교재는 그 날 학습 기록에 남긴다 : lessons[].bookDone = [{k, g, name}, …]
+   보이는 곳 : 「이번 클래스에 적으신 것」 · 지난 클래스 [학습도] 의 날짜 줄 끝 초록 알약(B안 그림). 글상자 위엔 안 보인다. */
+function lsbkDoneOf(l,k){ return (l&&Array.isArray(l.bookDone))?l.bookDone.filter(d=>d&&d.k===k&&d.name):[]; }
+function lsbkPills(l,k){ return lsbkDoneOf(l,k).map(d=>`<span style="background:var(--green-soft);color:var(--green);font-weight:700;border-radius:999px;padding:1px 8px;font-size:12px;white-space:nowrap">✓ ${gradeLabel(d.g)?gradeLabel(d.g)+' · ':''}${lsnEsc(d.name)} 완료</span>`).join(''); }
+/* 날짜 줄 하나 — 적은 글과 완료 알약. 두 목록(이번 클래스 · 지난 클래스 학습도)이 이것 하나만 쓴다 */
+function lsnDayRow(l,k){
+  const tx=lsnBoxVal(l,k);
+  return `<div style="display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 7px;padding:2px 0;font-size:12.5px;line-height:1.5">
+      <span style="color:var(--muted);white-space:nowrap;font-weight:600">${fmtMD(dayKey(l.date.getTime()))}</span>
+      ${tx?`<span style="color:var(--ink);white-space:pre-line;word-break:break-word">${lsnEsc(tx)}</span>`:''}${lsbkPills(l,k)}</div>`;
+}
+function lsnHasRow(l,k){ return !!lsnBoxVal(l,k) || lsbkDoneOf(l,k).length>0; }
 function lsbkDraw(k){ const el=document.getElementById('lsbk-'+k); if(el) el.innerHTML=lsbkHtml(k); }
 function lsbkGrade(k,g){ document.getElementById('sheet').dataset['bkg_'+k]=g; lsbkDraw(k); }
 function lsbkPick(k,i){
@@ -123,7 +135,10 @@ function lsbkPick(k,i){
   const o=lsbkWork(); o[k]={g, name}; lsbkSet(o); lsbkDraw(k);
 }
 function lsbkDone(k){
-  const o=lsbkWork(); delete o[k]; lsbkSet(o);
+  const o=lsbkWork(); const cur=o[k];
+  if(cur&&cur.name){ const sh=document.getElementById('sheet'); let a=[]; try{ a=JSON.parse(sh.dataset.bkdone||'[]'); }catch(e){}
+    a.push({k, g:cur.g||'', name:cur.name}); sh.dataset.bkdone=JSON.stringify(a); }
+  delete o[k]; lsbkSet(o);
   document.getElementById('sheet').dataset['bkg_'+k]=''; lsbkDraw(k);
 }
 /* 그 기록에 적어 두신 글이 하나라도 있나 */
@@ -1622,7 +1637,7 @@ function openLessonSheet(id, ms){
   /* 지금 쓰는 교재 — 학생에 저장된 것을 시트에 옮겨 두고, [저장] 때 학생에 다시 넣는다 */
   { const o={}; const sb=(s.books&&typeof s.books==='object')?s.books:{};
     LSN_BOOK_KEYS.forEach(k=>{ if(sb[k]&&sb[k].name) o[k]={g:sb[k].g||'', name:sb[k].name}; });
-    sheet.dataset.books=JSON.stringify(o); sheet.dataset.books0=sheet.dataset.books;
+    sheet.dataset.books=JSON.stringify(o); sheet.dataset.books0=sheet.dataset.books; sheet.dataset.bkdone='[]';
     LSN_BOOK_KEYS.forEach(k=>{ sheet.dataset['bkg_'+k]=''; lsbkDraw(k); }); }
   /* ★ 고르신 값은 시트가 열려 있는 동안만 여기(dataset)에 둔다. [저장]을 눌러야 기록에 들어간다. */
   sheet.dataset.cats  = (ls&&Array.isArray(ls.cats))?ls.cats.join(','):'';
@@ -1745,13 +1760,11 @@ function hwRate(ls){
 }
 /* 칸 하나의 누적 목록 HTML — 만드는 곳은 여기 한 곳뿐. 적어 두신 날만 나온다. */
 function lsnAccHtml(s, k, key){
-  const ls=lsnClassLessons(s,k).filter(l=>lsnBoxVal(l,key));
+  const ls=lsnClassLessons(s,k).filter(l=>lsnHasRow(l,key));
   if(!ls.length) return '';
   const r=lsnClassRange(s,k);
   const ttl=(r&&r.no!=null)?`${r.no}차 클래스`:'이번 클래스';
-  const rows=ls.map(l=>`<div style="display:flex;gap:7px;padding:2px 0;font-size:12.5px;line-height:1.5">
-      <span style="color:var(--muted);white-space:nowrap;font-weight:600">${fmtMD(dayKey(l.date.getTime()))}</span>
-      <span style="color:var(--ink);white-space:pre-line;word-break:break-word">${lsnEsc(lsnBoxVal(l,key))}</span></div>`).join('');
+  const rows=ls.map(l=>lsnDayRow(l,key)).join('');
   return `<div style="background:var(--bg);border-radius:9px;padding:7px 10px;margin-bottom:6px;max-height:104px;overflow-y:auto">
       <div style="font-size:11px;font-weight:700;color:var(--muted);margin-bottom:3px">${ttl}에 적으신 것 · ${ls.length}건</div>
       ${rows}</div>`;
@@ -1788,10 +1801,8 @@ function classLearnHtml(s, h){
     : `<div style="font-size:13px;font-weight:700;color:var(--ink)">과제 성실도</div>
        <div style="font-size:12.5px;color:var(--muted);margin-top:3px">과제를 고르신 날이 아직 없어요.</div>`;
   const boxes = lrnBlocks().map(b=>{
-    const mine=ls.filter(l=>lsnBoxVal(l,b.k));
-    const rows=mine.map(l=>`<div style="display:flex;gap:7px;padding:2px 0;font-size:12.5px;line-height:1.5">
-        <span style="color:var(--muted);white-space:nowrap;font-weight:600">${fmtMD(dayKey(l.date.getTime()))}</span>
-        <span style="color:var(--ink);white-space:pre-line;word-break:break-word">${lsnEsc(lsnBoxVal(l,b.k))}</span></div>`).join('');
+    const mine=ls.filter(l=>lsnHasRow(l,b.k));
+    const rows=mine.map(l=>lsnDayRow(l,b.k)).join('');
     return `<div style="border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-top:7px;background:var(--card)">
         <div style="font-size:12px;font-weight:700;color:var(--ink);margin-bottom:3px">${b.n}${mine.length?` <span style="color:var(--muted);font-weight:600">${mine.length}건</span>`:''}</div>
         ${rows||'<div style="font-size:12.5px;color:var(--muted)">적어 두신 것이 없어요.</div>'}</div>`;
@@ -1913,7 +1924,8 @@ function saveLesson(id, ms){
   const booksChanged = (sheet.dataset.books||'{}')!==(sheet.dataset.books0||'{}');
   const applyBooks=()=>{ if(!booksChanged) return; const sv=st(id); const o=lsbkWork();
     if(Object.keys(o).length) sv.books=o; else delete sv.books; };
-  if(!anyBox && !info && !mood && !hw && !cats.length && qn===null && acc===null){
+  let bkDone=[]; try{ bkDone=JSON.parse(sheet.dataset.bkdone||'[]'); }catch(e){}
+  if(!anyBox && !info && !mood && !hw && !cats.length && qn===null && acc===null && !bkDone.length){
     if(booksChanged){ applyBooks(); saveData(); closeSheet(); renderToday(); lsnRefreshStuList();
       showToast(`${st(id).name} 교재 저장됨`); return; }
     showToast('교과·심화·연산·테스트·안내사항을 적거나 과제를 골라주세요'); return;
@@ -1932,6 +1944,9 @@ function saveLesson(id, ms){
   if(catEtc) rec.catEtc=catEtc; else delete rec.catEtc;
   if(qn!==null) rec.qn=qn; else delete rec.qn;
   if(acc!==null) rec.acc=acc; else delete rec.acc;
+  /* [완료]한 교재는 그 날 기록에 더한다 — 이미 있던 완료는 지우지 않는다 */
+  if(bkDone.length){ const a=Array.isArray(rec.bookDone)?rec.bookDone:[];
+    bkDone.forEach(d=>{ if(!a.some(x=>x.k===d.k&&x.g===d.g&&x.name===d.name)) a.push(d); }); rec.bookDone=a; }
   if(!ex) lessons.push(rec);
   saveData(); closeSheet(); renderToday();
   lsnRefreshStuList();

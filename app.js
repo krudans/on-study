@@ -1,4 +1,4 @@
-/* ONSTUDY-BUILD: 2026-12-07bu-textbook-list */
+/* ONSTUDY-BUILD: 2026-12-07bv-lesson-book */
 /* ★ 회차·기간 단일 소스 규칙 (2026-07-27)
      시작일 + 학생정보(요일·휴일·휴강·결석·보강) → classOf() 하나로만 계산한다.
        · 이번 클래스 : currentClassInfo(s) → cycleStartOf / cycleEndOf
@@ -95,6 +95,37 @@ const LSN_BOXES=[
   {k:'calc', id:'lsnBoxCalc', n:'연산',   ph:'예: 곱셈 연산 100문제'},
   {k:'test', id:'lsnBoxTest', n:'테스트', ph:'예: 3단원 단원평가'},
 ];
+/* ★ 2026-12-07bv 원장님 지시 — 교과·심화·연산 칸 이름 옆에서 지금 쓰는 교재를 고른다(학년 → 교재, A안).
+   지금 쓰는 교재는 날마다 바뀌지 않으므로 학생에 둔다 : students[].books = { text|deep|calc : {g:학년키, name:교재명} }
+   [완료] 를 누르면 지우고 다시 고르게 한다. 고르기·[완료]는 시트의 다른 칸처럼 [저장]을 눌러야 들어간다. */
+const LSN_BOOK_KEYS=['text','deep','calc'];
+function lsbkWork(){ try{ return JSON.parse(document.getElementById('sheet').dataset.books||'{}'); }catch(e){ return {}; } }
+function lsbkSet(o){ document.getElementById('sheet').dataset.books=JSON.stringify(o); }
+function lsbkHtml(k){
+  const cur=lsbkWork()[k];
+  const SEL='border:1px solid var(--line);border-radius:8px;background:#fff;padding:5px 6px;font-size:12.5px;color:var(--ink);font-family:inherit';
+  if(cur && cur.name){
+    return `<span style="font-size:13px;font-weight:700;color:var(--ink);max-width:190px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${gradeLabel(cur.g)?gradeLabel(cur.g)+' · ':''}${lsnEsc(cur.name)}</span>
+      <button type="button" onclick="lsbkDone('${k}')" style="border:1px solid var(--line);background:#fff;border-radius:999px;padding:3px 10px;font-size:12px;font-weight:700;color:var(--green);cursor:pointer;font-family:inherit">완료</button>`;
+  }
+  const gs=GRADES.filter(g=>(textbooks[g[0]]||[]).length);
+  if(!gs.length) return `<span style="font-size:11.5px;color:var(--muted)">교재 리스트가 비어 있어요 (설정 &gt; 수업 관리)</span>`;
+  const sg=document.getElementById('sheet').dataset['bkg_'+k]||'';
+  const books=sg?(textbooks[sg]||[]):[];
+  return `<select aria-label="학년" onchange="lsbkGrade('${k}',this.value)" style="${SEL};width:76px"><option value="">학년</option>${gs.map(g=>`<option value="${g[0]}" ${g[0]===sg?'selected':''}>${g[1]}</option>`).join('')}</select>
+    <select aria-label="교재" onchange="lsbkPick('${k}',this.selectedIndex-1)" style="${SEL};width:132px" ${sg?'':'disabled'}><option value="">교재</option>${books.map(t=>`<option>${lsnEsc(t)}</option>`).join('')}</select>`;
+}
+function lsbkDraw(k){ const el=document.getElementById('lsbk-'+k); if(el) el.innerHTML=lsbkHtml(k); }
+function lsbkGrade(k,g){ document.getElementById('sheet').dataset['bkg_'+k]=g; lsbkDraw(k); }
+function lsbkPick(k,i){
+  const g=document.getElementById('sheet').dataset['bkg_'+k]||''; const name=(textbooks[g]||[])[i];
+  if(!g || name==null) return;
+  const o=lsbkWork(); o[k]={g, name}; lsbkSet(o); lsbkDraw(k);
+}
+function lsbkDone(k){
+  const o=lsbkWork(); delete o[k]; lsbkSet(o);
+  document.getElementById('sheet').dataset['bkg_'+k]=''; lsbkDraw(k);
+}
 /* 그 기록에 적어 두신 글이 하나라도 있나 */
 function lsnBoxVal(l,k){ return String((l&&l[k])||'').trim(); }
 function lsnHasBox(l){ return LSN_BOXES.some(b=>lsnBoxVal(l,b.k)); }
@@ -1576,7 +1607,7 @@ function openLessonSheet(id, ms){
     <div class="lsd-cal" id="lsnCal"></div>
     <div class="cap">오늘 한 것을 갈래별로 간단히 남겨요. 칸 위에 <b>이번 클래스에 적으신 것</b>이 날짜와 함께 쌓입니다(읽기만 됩니다).<br>날짜를 누르면 달력에서 다른 날을 고를 수 있어요. <b>${dLb}</b> 기록으로 저장됩니다.</div>
     <div class="lsc" id="hwBox"></div>
-    ${LSN_BOXES.map(b=>`<div class="lsc"><div class="lsc-k">${b.n}</div>
+    ${LSN_BOXES.map(b=>`<div class="lsc"><div class="lsc-k">${b.n}${LSN_BOOK_KEYS.includes(b.k)?`<span id="lsbk-${b.k}" style="margin-left:auto;display:flex;align-items:center;gap:5px"></span>`:''}</div>
       ${lsnAccHtml(s, dMs, b.k)}
       <textarea id="${b.id}" class="note-area" style="min-height:66px;margin-bottom:0" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="${b.ph}">${ls?lsnEsc(ls[b.k]||''):''}</textarea></div>`).join('')}
     <!-- ★ 2026-08-15 원장님 지시로 태도·수업 내용·문제 수·정답률 칸을 숨겼다.
@@ -1588,6 +1619,11 @@ function openLessonSheet(id, ms){
     <div class="sheet-btns"><button class="btn start" onclick="saveLesson(${id},${dMs})">저장</button>
       ${ls?`<button class="btn sms" onclick="deleteLesson(${id},${dMs})">삭제</button>`:`<button class="btn sms" onclick="closeSheet()">취소</button>`}</div>`;
   sheet.dataset.mood = ls&&ls.mood?ls.mood:'';
+  /* 지금 쓰는 교재 — 학생에 저장된 것을 시트에 옮겨 두고, [저장] 때 학생에 다시 넣는다 */
+  { const o={}; const sb=(s.books&&typeof s.books==='object')?s.books:{};
+    LSN_BOOK_KEYS.forEach(k=>{ if(sb[k]&&sb[k].name) o[k]={g:sb[k].g||'', name:sb[k].name}; });
+    sheet.dataset.books=JSON.stringify(o); sheet.dataset.books0=sheet.dataset.books;
+    LSN_BOOK_KEYS.forEach(k=>{ sheet.dataset['bkg_'+k]=''; lsbkDraw(k); }); }
   /* ★ 고르신 값은 시트가 열려 있는 동안만 여기(dataset)에 둔다. [저장]을 눌러야 기록에 들어간다. */
   sheet.dataset.cats  = (ls&&Array.isArray(ls.cats))?ls.cats.join(','):'';
   sheet.dataset.etc   = (ls&&ls.catEtc)?ls.catEtc:'';
@@ -1873,9 +1909,16 @@ function saveLesson(id, ms){
   const hw = hwInfo(sheet.dataset.hw||'') ? sheet.dataset.hw : '';   // 아는 값일 때만 받는다
   const qn = sheet.dataset.qn==='' ? null : +sheet.dataset.qn;
   const acc = sheet.dataset.acc==='' ? null : +sheet.dataset.acc;   // 0%와 '안 고름'은 다른 값이다
+  /* 교재 — 바뀌었으면 학생에 넣는다. 교재만 바꾸고 다른 칸이 비었으면 학습 기록은 만들지 않는다 */
+  const booksChanged = (sheet.dataset.books||'{}')!==(sheet.dataset.books0||'{}');
+  const applyBooks=()=>{ if(!booksChanged) return; const sv=st(id); const o=lsbkWork();
+    if(Object.keys(o).length) sv.books=o; else delete sv.books; };
   if(!anyBox && !info && !mood && !hw && !cats.length && qn===null && acc===null){
+    if(booksChanged){ applyBooks(); saveData(); closeSheet(); renderToday(); lsnRefreshStuList();
+      showToast(`${st(id).name} 교재 저장됨`); return; }
     showToast('교과·심화·연산·테스트·안내사항을 적거나 과제를 골라주세요'); return;
   }
+  applyBooks();
   const ex=lessonOn(id, dMs);
   /* 오늘이면 지금 시각까지 남기고, 지난 날이면 그날 0시로 둔다 — 없는 시각을 지어내지 않는다 */
   const rec = ex || {sid:id, date: (dLb==='오늘') ? new Date() : new Date(dMs)};

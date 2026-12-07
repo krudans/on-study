@@ -1,4 +1,4 @@
-/* ONSTUDY-BUILD: 2026-12-07bw-book-done */
+/* ONSTUDY-BUILD: 2026-12-08bx-done-in-box */
 /* ★ 회차·기간 단일 소스 규칙 (2026-07-27)
      시작일 + 학생정보(요일·휴일·휴강·결석·보강) → classOf() 하나로만 계산한다.
        · 이번 클래스 : currentClassInfo(s) → cycleStartOf / cycleEndOf
@@ -120,11 +120,17 @@ function lsbkHtml(k){
 function lsbkDoneOf(l,k){ return (l&&Array.isArray(l.bookDone))?l.bookDone.filter(d=>d&&d.k===k&&d.name):[]; }
 function lsbkPills(l,k){ return lsbkDoneOf(l,k).map(d=>`<span style="background:var(--green-soft);color:var(--green);font-weight:700;border-radius:999px;padding:1px 8px;font-size:12px;white-space:nowrap">✓ ${gradeLabel(d.g)?gradeLabel(d.g)+' · ':''}${lsnEsc(d.name)} 완료</span>`).join(''); }
 /* 날짜 줄 하나 — 적은 글과 완료 알약. 두 목록(이번 클래스 · 지난 클래스 학습도)이 이것 하나만 쓴다 */
+const LSN_DONE_MARK='✓ ';
+/* 글 한 줄이 [완료]가 넣은 줄인가 — 「✓ … 완료」 모양이면 알약으로 보인다. 고쳐서 모양이 달라지면 그냥 글로 보인다 */
+function lsnDoneLine(t){ const m=/^✓ (.+) 완료$/.exec((t||'').trim()); return m?m[1]:null; }
+const lsnPill=t=>`<span style="background:var(--green-soft);color:var(--green);font-weight:700;border-radius:999px;padding:1px 8px;font-size:12px;white-space:nowrap">✓ ${lsnEsc(t)} 완료</span>`;
 function lsnDayRow(l,k){
-  const tx=lsnBoxVal(l,k);
+  const lines=(lsnBoxVal(l,k)||'').split('\n');
+  const txt=lines.filter(x=>lsnDoneLine(x)===null).join('\n').replace(/\s+$/,'');
+  const pills=lines.map(lsnDoneLine).filter(x=>x!==null).map(lsnPill).join('');
   return `<div style="display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 7px;padding:2px 0;font-size:12.5px;line-height:1.5">
       <span style="color:var(--muted);white-space:nowrap;font-weight:600">${fmtMD(dayKey(l.date.getTime()))}</span>
-      ${tx?`<span style="color:var(--ink);white-space:pre-line;word-break:break-word">${lsnEsc(tx)}</span>`:''}${lsbkPills(l,k)}</div>`;
+      ${txt?`<span style="color:var(--ink);white-space:pre-line;word-break:break-word">${lsnEsc(txt)}</span>`:''}${pills}${lsbkPills(l,k)}</div>`;
 }
 function lsnHasRow(l,k){ return !!lsnBoxVal(l,k) || lsbkDoneOf(l,k).length>0; }
 function lsbkDraw(k){ const el=document.getElementById('lsbk-'+k); if(el) el.innerHTML=lsbkHtml(k); }
@@ -136,8 +142,11 @@ function lsbkPick(k,i){
 }
 function lsbkDone(k){
   const o=lsbkWork(); const cur=o[k];
-  if(cur&&cur.name){ const sh=document.getElementById('sheet'); let a=[]; try{ a=JSON.parse(sh.dataset.bkdone||'[]'); }catch(e){}
-    a.push({k, g:cur.g||'', name:cur.name}); sh.dataset.bkdone=JSON.stringify(a); }
+  /* ★ 2026-12-08bx 원장님 지시(A안) — [완료]는 그 칸 글상자 끝에 「✓ 학년 · 교재 완료」 한 줄로 넣는다.
+     글로 저장되므로 원장님이 고치거나 지울 수 있다. 목록·학습도에선 이 줄을 초록 알약으로 보인다(lsnDoneLine). */
+  if(cur&&cur.name){ const b=LSN_BOXES.find(x=>x.k===k); const ta=b&&document.getElementById(b.id);
+    if(ta){ const line=`${LSN_DONE_MARK}${gradeLabel(cur.g)?gradeLabel(cur.g)+' · ':''}${cur.name} 완료`;
+      const v=ta.value.replace(/\s+$/,''); ta.value = v ? v+'\n'+line : line; } }
   delete o[k]; lsbkSet(o);
   document.getElementById('sheet').dataset['bkg_'+k]=''; lsbkDraw(k);
 }
@@ -1617,10 +1626,8 @@ function openLessonSheet(id, ms){
   sheet.innerHTML=`<h3>${s.name} · 학습</h3>
     <div class="lsd">
       <button type="button" class="lsd-btn" onclick="lsnCalToggle()">${lsnDateFull(dMs)}${isTd?' · 오늘':''}<span class="lsd-ar">▾</span></button>
-      <span class="lsd-s ${ls?'on':''}">${ls?'적어 두셨어요':'아직 안 적었어요'}</span>
     </div>
     <div class="lsd-cal" id="lsnCal"></div>
-    <div class="cap">오늘 한 것을 갈래별로 간단히 남겨요. 칸 위에 <b>이번 클래스에 적으신 것</b>이 날짜와 함께 쌓입니다(읽기만 됩니다).<br>날짜를 누르면 달력에서 다른 날을 고를 수 있어요. <b>${dLb}</b> 기록으로 저장됩니다.</div>
     <div class="lsc" id="hwBox"></div>
     ${LSN_BOXES.map(b=>`<div class="lsc"><div class="lsc-k">${b.n}${LSN_BOOK_KEYS.includes(b.k)?`<span id="lsbk-${b.k}" style="margin-left:auto;display:flex;align-items:center;gap:5px"></span>`:''}</div>
       ${lsnAccHtml(s, dMs, b.k)}
@@ -1766,7 +1773,6 @@ function lsnAccHtml(s, k, key){
   const ttl=(r&&r.no!=null)?`${r.no}차 클래스`:'이번 클래스';
   const rows=ls.map(l=>lsnDayRow(l,key)).join('');
   return `<div style="background:var(--bg);border-radius:9px;padding:7px 10px;margin-bottom:6px;max-height:104px;overflow-y:auto">
-      <div style="font-size:11px;font-weight:700;color:var(--muted);margin-bottom:3px">${ttl}에 적으신 것 · ${ls.length}건</div>
       ${rows}</div>`;
 }
 /* ★ 2026-08-15 지난 클래스 [학습도] 판.

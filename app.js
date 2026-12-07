@@ -1,4 +1,4 @@
-/* ONSTUDY-BUILD: 2026-12-08bx-done-in-box */
+/* ONSTUDY-BUILD: 2026-12-08by-book-edit */
 /* ★ 회차·기간 단일 소스 규칙 (2026-07-27)
      시작일 + 학생정보(요일·휴일·휴강·결석·보강) → classOf() 하나로만 계산한다.
        · 이번 클래스 : currentClassInfo(s) → cycleStartOf / cycleEndOf
@@ -104,8 +104,11 @@ function lsbkSet(o){ document.getElementById('sheet').dataset.books=JSON.stringi
 function lsbkHtml(k){
   const cur=lsbkWork()[k];
   const SEL='border:1px solid var(--line);border-radius:8px;background:#fff;padding:5px 6px;font-size:12.5px;color:var(--ink);font-family:inherit';
-  if(cur && cur.name){
-    return `<span style="font-size:13px;font-weight:700;color:var(--ink);max-width:190px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${gradeLabel(cur.g)?gradeLabel(cur.g)+' · ':''}${lsnEsc(cur.name)}</span>
+  /* ★ 2026-12-08by 원장님 지시(B안) — 교재명을 ▾ 단추로. 누르면 학년·교재 상자가 다시 나온다(지금 학년이 골라진 채).
+     새 교재를 고르기 전까지 원래 교재는 그대로 둔다 — 안 고르고 [저장]해도 지워지지 않는다. */
+  const editing = document.getElementById('sheet').dataset['bked_'+k]==='1';
+  if(cur && cur.name && !editing){
+    return `<button type="button" onclick="lsbkEdit('${k}')" title="교재 바꾸기" style="display:inline-flex;align-items:center;gap:4px;max-width:200px;border:1px solid var(--line);border-radius:8px;padding:3px 8px;background:#fff;cursor:pointer;font-family:inherit;font-size:13px;font-weight:700;color:var(--ink)"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${gradeLabel(cur.g)?gradeLabel(cur.g)+' · ':''}${lsnEsc(cur.name)}</span><span style="color:var(--muted);flex:none">▾</span></button>
       <button type="button" onclick="lsbkDone('${k}')" style="border:1px solid var(--line);background:#fff;border-radius:999px;padding:3px 10px;font-size:12px;font-weight:700;color:var(--green);cursor:pointer;font-family:inherit">완료</button>`;
   }
   const gs=GRADES.filter(g=>(textbooks[g[0]]||[]).length);
@@ -134,11 +137,16 @@ function lsnDayRow(l,k){
 }
 function lsnHasRow(l,k){ return !!lsnBoxVal(l,k) || lsbkDoneOf(l,k).length>0; }
 function lsbkDraw(k){ const el=document.getElementById('lsbk-'+k); if(el) el.innerHTML=lsbkHtml(k); }
+function lsbkEdit(k){
+  const sh=document.getElementById('sheet'); const cur=lsbkWork()[k];
+  sh.dataset['bked_'+k]='1'; sh.dataset['bkg_'+k]=(cur&&cur.g&&(textbooks[cur.g]||[]).length)?cur.g:''; lsbkDraw(k);
+}
 function lsbkGrade(k,g){ document.getElementById('sheet').dataset['bkg_'+k]=g; lsbkDraw(k); }
 function lsbkPick(k,i){
   const g=document.getElementById('sheet').dataset['bkg_'+k]||''; const name=(textbooks[g]||[])[i];
   if(!g || name==null) return;
-  const o=lsbkWork(); o[k]={g, name}; lsbkSet(o); lsbkDraw(k);
+  const o=lsbkWork(); o[k]={g, name}; lsbkSet(o);
+  document.getElementById('sheet').dataset['bked_'+k]=''; lsbkDraw(k);
 }
 function lsbkDone(k){
   const o=lsbkWork(); const cur=o[k];
@@ -1645,7 +1653,7 @@ function openLessonSheet(id, ms){
   { const o={}; const sb=(s.books&&typeof s.books==='object')?s.books:{};
     LSN_BOOK_KEYS.forEach(k=>{ if(sb[k]&&sb[k].name) o[k]={g:sb[k].g||'', name:sb[k].name}; });
     sheet.dataset.books=JSON.stringify(o); sheet.dataset.books0=sheet.dataset.books; sheet.dataset.bkdone='[]';
-    LSN_BOOK_KEYS.forEach(k=>{ sheet.dataset['bkg_'+k]=''; lsbkDraw(k); }); }
+    LSN_BOOK_KEYS.forEach(k=>{ sheet.dataset['bkg_'+k]=''; sheet.dataset['bked_'+k]=''; lsbkDraw(k); }); }
   /* ★ 고르신 값은 시트가 열려 있는 동안만 여기(dataset)에 둔다. [저장]을 눌러야 기록에 들어간다. */
   sheet.dataset.cats  = (ls&&Array.isArray(ls.cats))?ls.cats.join(','):'';
   sheet.dataset.etc   = (ls&&ls.catEtc)?ls.catEtc:'';
